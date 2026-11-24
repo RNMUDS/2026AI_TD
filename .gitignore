@@ -28,3 +28,9 @@ assets/mynew/
 # 第5回 オプション課題：ViT 用に集めた写真（公開しない）
 assets/myphotos_vit/
 assets/mydata_vit/
+# Ⅱ：受講者の写真と代わりのデータ（公開しない）
+assets/c2photos/
+assets/c2data/
+assets/woof3/
+# Ⅱのページは別リポジトリ（2026AI_TD2）で公開する（docs/_build/publish_c2.py）
+docs/aitd2*.html
