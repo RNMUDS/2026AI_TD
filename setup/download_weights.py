@@ -10,8 +10,8 @@ import warnings
 
 from torchvision import models
 
-HF_MODELS = [("SigLIP2", "google/siglip2-base-patch16-224", "1.4GB・第8回"),
-             ("DINOv2-small", "facebook/dinov2-small", "88MB・第9回")]
+HF_MODELS = [("SigLIP2", "google/siglip2-base-patch16-224", "1.4GB・第8回 演習2"),
+             ("DINOv2-small", "facebook/dinov2-small", "88MB・第8回 演習1")]
 
 
 def count(net):

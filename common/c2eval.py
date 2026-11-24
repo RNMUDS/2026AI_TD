@@ -33,7 +33,8 @@ def judge(diff, sd):
         return {"SD": 0.0, "差÷SD": float("nan"),
                 "判定": "差なし（どの写真でも同じ答え）" if diff == 0 else "判定できない（評価用を増やす）"}
     ratio = abs(diff) / sd
-    return {"SD": sd, "差÷SD": ratio, "判定": verdict(ratio)}
+    v = verdict(ratio).replace("回数を増やして確かめる", "評価用の写真を増やすとはっきりする")   # Ⅱのぶれは写真の選び方
+    return {"SD": sd, "差÷SD": ratio, "判定": v}
 
 
 def evidence_check(answers, *tables, min_chars=40):
@@ -51,7 +52,7 @@ def evidence_check(answers, *tables, min_chars=40):
         if len(text) < min_chars:
             wrong.append(f"{name}：{min_chars} 文字以上で書く（いまは {len(text)} 文字）")
         elif not cited:
-            wrong.append(f"{name}：自分の表の小数の値（例 91.7）を 1 つ以上そのまま入れて根拠にする")
+            wrong.append(f"{name}：自分の表の小数の値（例 91.7）を 1 つ以上，表のとおりに入れて根拠にする")
         else:
             print(f"{name} OK：引用した数値 {', '.join(cited)}")
     if wrong:

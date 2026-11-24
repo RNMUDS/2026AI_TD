@@ -1,12 +1,13 @@
-"""Ⅱ（第8回〜）：自分の課題の写真を「学習用」と「評価用」に分けてそろえ，評価用を固定する．
+"""Ⅱ（第8回〜）：自分の課題の写真を「学習用」と「評価用」に分けてそろえ，評価用を決める（第14回まで変えない）．
 
     python setup/prepare_mydata.py --c2     # assets/c2photos/{train,eval}/<クラス名>/ → assets/c2data/
     from common.c2data import data_dir, load_split, fix_split
 
-評価用は第8回で固定し，第14回まで入れ替えない（results/c2_split.csv に一覧と指紋を残す）．
+評価用は第8回で決めて，第14回まで変えない（results/c2_split.csv に一覧と指紋を残す）．
 """
 import csv
 import hashlib
+import os
 from pathlib import Path
 
 import numpy as np
@@ -17,10 +18,10 @@ from .mydata import _classes, prepare
 
 PHOTOS = ASSETS / "c2photos"     # 自分で撮った写真：train/<クラス>/・eval/<クラス>/
 DATA = ASSETS / "c2data"         # そろえたもの（長い辺 256 画素の JPEG）
-SUBSTITUTE = ASSETS / "woof3"    # 写真が無いときの代わり（犬 3 種．setup/download_assets_c2.py）
+SUBSTITUTE = ASSETS / "woof3"    # 教員の動作確認用（犬 3 種）．環境変数 C2_DEMO=1 のときだけ使う
 SPLIT_CSV = RESULTS / "c2_split.csv"
 SPLITS = {"train": (20, 40), "eval": (10, 20)}   # 分け方：(最低枚数, 勧める枚数)
-MIN_CLASSES = 3
+N_CLASSES = 3
 
 
 def prepare_c2(src=PHOTOS, dst=DATA):
@@ -32,22 +33,21 @@ def prepare_c2(src=PHOTOS, dst=DATA):
     names = {s: [c.name for c in _classes(src / s)] for s in SPLITS}
     if names["train"] != names["eval"]:
         raise SystemExit(f"train と eval のクラス名がそろっていません：train={names['train']}　eval={names['eval']}")
-    if len(names["train"]) < MIN_CLASSES:
-        raise SystemExit(f"クラスが {len(names['train'])} 個です．{MIN_CLASSES} 個以上にしてください")
+    if len(names["train"]) != N_CLASSES:
+        raise SystemExit(f"クラスが {len(names['train'])} 個です．{N_CLASSES} クラスにしてください")
     for split, (low, good) in SPLITS.items():
         print(f"[{split}]")
         prepare(src / split, dst / split, min_per_class=low, good_per_class=good)
 
 
 def data_dir():
-    """自分のデータ（c2data/）があればそれを，無ければ代わりのデータ（woof3/）を返す．"""
-    for d in (DATA, SUBSTITUTE):
-        if all((d / s).exists() and len(_classes(d / s)) >= MIN_CLASSES for s in SPLITS):
-            if d == SUBSTITUTE:
-                print("assets/c2data/ が無いので，代わりのデータ（犬 3 種：assets/woof3/）で進めます")
+    """自分で撮った写真をそろえたフォルダ（assets/c2data/）を返す．"""
+    dirs = (DATA, SUBSTITUTE) if os.environ.get("C2_DEMO") == "1" else (DATA,)
+    for d in dirs:
+        if all((d / s).exists() and len(_classes(d / s)) == N_CLASSES for s in SPLITS):
             return d
-    raise FileNotFoundError("写真がありません．python setup/prepare_mydata.py --c2 を実行する"
-                            "（写真が無い人は python setup/download_assets_c2.py）")
+    raise FileNotFoundError("自分で撮った写真がありません．assets/c2photos/train/<クラス名>/ と "
+                            "assets/c2photos/eval/<クラス名>/ に 3 クラスを入れて，演習1 の (1) から実行する")
 
 
 def load_split(split, root=None):
@@ -72,7 +72,7 @@ def _read_split():
 
 
 def fix_split(root=None, force=False):
-    """学習用・評価用の一覧と指紋（md5）を results/c2_split.csv に書く．評価用の固定の記録．
+    """学習用・評価用の一覧と指紋（md5）を results/c2_split.csv に書く．第14回まで変えない評価用の記録．
     記録が既にあり中身が違うときは上書きしない（撮り直したときだけ force=True）．"""
     root = Path(root or data_dir())
     RESULTS.mkdir(parents=True, exist_ok=True)
@@ -88,12 +88,12 @@ def fix_split(root=None, force=False):
             print(f"評価用は記録どおり（{SPLIT_CSV.name}・{len(rows)} 枚）")
             return rows
         if not force:
-            raise RuntimeError("評価用はもう固定してある（写真が記録と違う）．今日撮り直したときだけ fix_split(root, force=True) で書き直す")
+            raise RuntimeError("評価用はもう決めて記録してある（写真が記録と違う）．今日撮り直したときだけ fix_split(root, force=True) で書き直す")
     with open(SPLIT_CSV, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=["split", "class", "file", "md5"])
         w.writeheader()
         w.writerows(rows)
-    print(f"→ {SPLIT_CSV} に {len(rows)} 枚を記録した（この評価用を第14回まで使う）")
+    print(f"→ {SPLIT_CSV} に {len(rows)} 枚を記録した（記録した評価用を第14回まで使う）")
     return rows
 
 
@@ -142,8 +142,10 @@ def check_sim(sim, f_tr, f_ev):
 
 
 def close_pairs(sim, root=None):
-    """類似度の表から，学習用と評価用の組を似ている順に返す．"""
+    """評価用の写真ごとに一番似ている学習用の写真を選び，その組を似ている順に返す（評価用 1 枚につき 1 組）．
+    同じ評価用の写真が何組も並ぶと，ほかの評価用を点検できないため．"""
     tr, classes = load_split("train", root)
     ev, _ = load_split("eval", root)
-    i, j = np.unravel_index(np.argsort(-sim, axis=None), sim.shape)
-    return [(tr[a][0], ev[b][0], float(sim[a, b]), classes[tr[a][1]], classes[ev[b][1]]) for a, b in zip(i, j)]
+    best = np.asarray(sim).argmax(0)
+    order = np.argsort(-np.asarray(sim).max(0))
+    return [(tr[best[b]][0], ev[b][0], float(sim[best[b], b]), classes[tr[best[b]][1]], classes[ev[b][1]]) for b in order]
