@@ -26,4 +26,4 @@ code .
 
 ## 提出（全員が個人で）
 
-Open-LMS の「第8回 課題提出」へ `c2_d8_slides.pdf`（スライド 4 枚：問い・結果・判断・質疑応答）・`ex1.ipynb`・`ex2.ipynb` の 3 つ．
+Open-LMS の[「第8回 課題提出」](https://musashino-u.myopenlms.net/mod/assign/view.php?id=54289)（期限 12/1（火）13:10）へ `c2_d8_slides.pdf`（スライド 4 枚：問い・結果・判断・質疑応答）・`ex1.ipynb`・`ex2.ipynb` の 3 つ．
