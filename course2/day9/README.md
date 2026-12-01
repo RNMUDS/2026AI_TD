@@ -25,7 +25,7 @@ code .
 
 ## 提出（全員が個人で）
 
-Open-LMS の[「第9回 課題提出」](https://musashino-u.myopenlms.net/mod/assign/view.php?id=55329)（期限 12/8（火）13:10）へ `c2_d9_slides.pdf`（第8回の4枚＋今日の4枚）・`ex1.ipynb`・`ex2.ipynb` の 3 つ．
+Open-LMS の[「第9回 課題提出」](https://musashino-u.myopenlms.net/mod/assign/view.php?id=55329)（期限 12/8（火）13:10）へ `AI_TD2_学籍番号_氏名.pdf`（第8回の4枚＋今日の4枚．Google スライドからダウンロードした名前のまま）・`ex1.ipynb`・`ex2.ipynb` の 3 つ．
 
 ## オプション課題：楽譜も画像になる（任意・加点）
 
