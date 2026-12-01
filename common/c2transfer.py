@@ -17,7 +17,7 @@ from . import RESULTS
 from .c2data import open_image
 
 FEATS = RESULTS / "c2_d9_feats.npz"       # 演習1 で保存し，演習2 で読む
-CORRECT = RESULTS / "c2_d9_correct.npy"   # 演習1 の最後の層の当たり外れ（シード × 評価用）
+CORRECT = RESULTS / "c2_d9_correct.npy"   # 演習1 の最後の層の当たり外れ（シード × テスト（評価）用）
 
 # モデル名 → (特徴の次元, 説明)
 MODELS = {
@@ -108,7 +108,7 @@ def train_head(head: nn.Linear, f_fit, y_fit, f_test, y_test, seed: int):
 
 
 def save_features(feats: dict, y_tr, y_ev) -> None:
-    """演習1 の特徴（モデル名 → (学習用, 評価用)）を results/ に保存する．"""
+    """演習1 の特徴（モデル名 → (学習用, テスト（評価）用)）を results/ に保存する．"""
     arrays = {"y_tr": y_tr, "y_ev": y_ev}
     for name, (f_tr, f_ev) in feats.items():
         arrays[f"{name}_tr"], arrays[f"{name}_ev"] = f_tr, f_ev
@@ -117,7 +117,7 @@ def save_features(feats: dict, y_tr, y_ev) -> None:
 
 
 def load_features(name: str):
-    """演習1 で保存した特徴を読む．(学習用の特徴, 評価用の特徴, 学習用の正解, 評価用の正解) を返す．"""
+    """演習1 で保存した特徴を読む．(学習用の特徴, テスト（評価）用の特徴, 学習用の正解, テスト（評価）用の正解) を返す．"""
     if not FEATS.exists():
         raise FileNotFoundError("results/c2_d9_feats.npz がありません．演習1 を最後まで実行する")
     z = np.load(FEATS)
@@ -125,7 +125,7 @@ def load_features(name: str):
 
 
 def load_ex1():
-    """演習1 の結果を読む．(選んだモデル, 学習用の特徴, 評価用の特徴, 学習用の正解, 評価用の正解, 最後の層の当たり外れ) を返す．"""
+    """演習1 の結果を読む．(選んだモデル, 学習用の特徴, テスト（評価）用の特徴, 学習用の正解, テスト（評価）用の正解, 最後の層の当たり外れ) を返す．"""
     import pandas as pd
     path = RESULTS / "c2_d9_ex1.csv"
     if not (path.exists() and FEATS.exists() and CORRECT.exists()):
@@ -156,7 +156,7 @@ def plot_val(val_runs, best: str, base_train: float, base_name: str, path) -> No
 
 
 def plot_knn(tr, ev, nearest, top, correct_knn, classes, path) -> None:
-    """上段＝評価用，下段＝一番似ている学習用と類似度．左 4 組＝似ている順，右＝kNN が外した写真（赤字・最大 4 組）．"""
+    """上段＝テスト（評価）用，下段＝一番似ている学習用と類似度．左 4 組＝似ている順，右＝kNN が外した写真（赤字・最大 4 組）．"""
     import matplotlib.pyplot as plt
     most = list(np.argsort(-top)[:4])
     missed = [j for j in np.where(~correct_knn)[0] if j not in most][:4]
@@ -166,7 +166,7 @@ def plot_knn(tr, ev, nearest, top, correct_knn, classes, path) -> None:
         p_ev, c_ev = ev[j]
         p_tr, c_tr = tr[nearest[j]]
         ax[0, k].imshow(open_image(p_ev))
-        ax[0, k].set_title(f"評価 {classes[c_ev]}", fontsize=8)
+        ax[0, k].set_title(f"テスト（評価） {classes[c_ev]}", fontsize=8)
         ax[1, k].imshow(open_image(p_tr))
         ax[1, k].set_title(f"学習 {classes[c_tr]}　{top[j]:.2f}", fontsize=8, color="black" if correct_knn[j] else "red")
     for a in ax.ravel():
@@ -180,11 +180,11 @@ def check_knn(nearest, sim) -> None:
     """受講者が書いた「一番似ている学習用の写真の番号」を確かめる．"""
     nearest = np.asarray(nearest)
     if nearest.shape != (sim.shape[1],):
-        raise RuntimeError(f"nearest は評価用 1 枚につき 1 つの番号（{sim.shape[1]} 個）．いまの形は {nearest.shape}．"
-                           "sim は（学習用 × 評価用）なので，学習用の向き（axis=0）で一番大きい番号を取る")
+        raise RuntimeError(f"nearest はテスト（評価）用 1 枚につき 1 つの番号（{sim.shape[1]} 個）．いまの形は {nearest.shape}．"
+                           "sim は（学習用 × テスト（評価）用）なので，学習用の向き（axis=0）で一番大きい番号を取る")
     if not np.array_equal(nearest, sim.argmax(0)):
-        raise RuntimeError("番号が違う．評価用の写真ごと（sim の列ごと）に，一番大きい値の行の番号を取る")
-    print(f"nearest OK：評価用 {len(nearest)} 枚それぞれの，一番似ている学習用の写真の番号")
+        raise RuntimeError("番号が違う．テスト（評価）用の写真ごと（sim の列ごと）に，一番大きい値の行の番号を取る")
+    print(f"nearest OK：テスト（評価）用 {len(nearest)} 枚それぞれの，一番似ている学習用の写真の番号")
 
 
 def unit(f: np.ndarray) -> np.ndarray:

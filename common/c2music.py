@@ -2,7 +2,7 @@
 
     from common.c2music import download, make_rolls, split_by_id, stat_features, roll_features, boot_sd_groups
     X, y, group = make_rolls()                 # 10 秒ずつのピアノロール（88 鍵 × 100 コマ）
-    tr, ev = split_by_id(STUDENT_ID, y, group) # 評価用の作品は学籍番号で決まる（一人ひとり違う）
+    tr, ev = split_by_id(STUDENT_ID, y, group) # テスト（評価）用の作品は学籍番号で決まる（一人ひとり違う）
 
 データ：MAESTRO v3（Google Magenta，CC BY-NC-SA 4.0）
     https://magenta.tensorflow.org/datasets/maestro
@@ -80,7 +80,7 @@ def _tonality(title: str):
 
 def group_ids(composers, titles) -> list:
     """同じ作品（作品番号が同じ，または「曲の種類＋調」が同じ）の演奏に同じ番号を付ける．
-    曲名の書き方が違っても，同じ作品は必ず学習用か評価用のどちらか一方に入る．"""
+    曲名の書き方が違っても，同じ作品は必ず学習用かテスト（評価）用のどちらか一方に入る．"""
     parent = {}
 
     def find(a):
@@ -142,8 +142,8 @@ def id_seed(student_id: str) -> int:
 
 
 def split_by_id(student_id: str, y, group, frac: float = EVAL_FRAC):
-    """作曲家ごとに，作品の約 frac を評価用にする．どの作品が評価用になるかは学籍番号で決まる．
-    返り値：(学習用の区間の番号, 評価用の区間の番号)"""
+    """作曲家ごとに，作品の約 frac をテスト（評価）用にする．どの作品がテスト（評価）用になるかは学籍番号で決まる．
+    返り値：(学習用の区間の番号, テスト（評価）用の区間の番号)"""
     rng = np.random.default_rng(id_seed(student_id))
     eval_groups = []
     for c in np.unique(y):
@@ -197,7 +197,7 @@ def roll_features(name: str, X, device) -> np.ndarray:
 
 # ---------- ぶれ ----------
 def boot_sd_groups(correct_a, group_ev, correct_b=None, n: int = 2000, seed: int = 0) -> float:
-    """評価用の「作品」とシードを選び直したときの正解率（b があれば差）の SD．
+    """テスト（評価）用の「作品」とシードを選び直したときの正解率（b があれば差）の SD．
     同じ作品の区間どうしは似ているので，区間ではなく作品を 1 件として数える．"""
     a = np.atleast_2d(correct_a).astype(float)
     b = None if correct_b is None else np.atleast_2d(correct_b).astype(float)
@@ -215,7 +215,7 @@ def boot_sd_groups(correct_a, group_ev, correct_b=None, n: int = 2000, seed: int
 
 
 def check_code(student_id: str, ev) -> str:
-    """学籍番号と評価用の区間から，6 文字の確認コードを作る（スライドに書く）．
+    """学籍番号とテスト（評価）用の区間から，6 文字の確認コードを作る（スライドに書く）．
     同じ学籍番号なら，どのパソコンで実行しても同じコードになる．"""
     text = str(student_id).strip().lower() + "|" + ",".join(map(str, np.sort(ev)))
     return hashlib.sha256(text.encode()).hexdigest()[:6].upper()

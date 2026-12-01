@@ -1,7 +1,7 @@
 """Ⅱ（第8回〜）：差の判定・考察の数値の点検・モデルカード．
 
-差 ÷ 標準偏差 の標準偏差には，評価する写真の選び方によるぶれ（ブートストラップ）を入れる．
-評価用 30 枚（1 クラス 10 枚）では，写真を入れ替えるだけで正解率が 10 ポイント動いた（教員の検証）．
+差 ÷ 標準偏差 の標準偏差には，テスト（評価）用の写真の選び方によるぶれ（ブートストラップ）を入れる．
+テスト（評価）用 30 枚（1 クラス 10 枚）では，写真を入れ替えるだけで正解率が 10 ポイント動いた（教員の検証）．
 第8回（ゼロショット）は学習しないので，写真のぶれだけ（boot_sd）．第9回からは写真とシードを同時に選び直して 1 つにまとめる（boot_sd_seeds）．
 """
 import numpy as np
@@ -16,12 +16,12 @@ CARD_TITLES = {1: "用途とデータ", 2: "候補モデル", 3: "何を見て�
 
 
 def boot_sd(correct_a, correct_b=None, n=N_BOOT, seed=0):
-    """評価用の写真を復元抽出で選び直して正解率（%）を n 回計算し，その標準偏差を返す．
+    """テスト（評価）用の写真を復元抽出で選び直して正解率（%）を n 回計算し，その標準偏差を返す．
     correct_b を渡すと，同じ写真で比べた 2 条件の「差」の標準偏差を返す（対応のある比較）．"""
     a = np.asarray(correct_a, dtype=float)
     b = None if correct_b is None else np.asarray(correct_b, dtype=float)
     if b is not None and len(a) != len(b):
-        raise ValueError("2 つの条件は同じ評価用の写真で比べる（枚数が違う）")
+        raise ValueError("2 つの条件は同じテスト（評価）用の写真で比べる（枚数が違う）")
     idx = np.random.default_rng(seed).integers(0, len(a), size=(n, len(a)))
     vals = a[idx].mean(1) * 100 if b is None else (a[idx] - b[idx]).mean(1) * 100
     return float(vals.std(ddof=1))
@@ -29,12 +29,12 @@ def boot_sd(correct_a, correct_b=None, n=N_BOOT, seed=0):
 
 def boot_sd_seeds(correct_a, correct_b=None, n=N_BOOT, seed=0):
     """第9回から：写真とシードを同時に選び直したときの正解率（%）の標準偏差．
-    correct_a は（シード × 評価用の写真）の当たり外れ．correct_b（写真ごとの当たり外れ，または同じ形）を渡すと，
+    correct_a は（シード × テスト（評価）用の写真）の当たり外れ．correct_b（写真ごとの当たり外れ，または同じ形）を渡すと，
     同じ写真で比べた「a − b」の差の標準偏差を返す．"""
     a = np.atleast_2d(np.asarray(correct_a, dtype=float))
     b = None if correct_b is None else np.atleast_2d(np.asarray(correct_b, dtype=float))
     if b is not None and a.shape[1] != b.shape[1]:
-        raise ValueError("2 つの条件は同じ評価用の写真で比べる（枚数が違う）")
+        raise ValueError("2 つの条件は同じテスト（評価）用の写真で比べる（枚数が違う）")
     rng = np.random.default_rng(seed)
     photos = rng.integers(0, a.shape[1], size=(n, a.shape[1]))
     sa = rng.integers(0, len(a), size=n)
@@ -51,7 +51,7 @@ def judge(diff, sd):
         return {"SD": 0.0, "差÷SD": float("nan"),
                 "判定": "差なし（どの写真でも同じ答え）" if diff == 0 else "判定できない（ぶれが 0）"}
     ratio = abs(diff) / sd
-    v = verdict(ratio).replace("回数を増やして確かめる", "いまの評価用の枚数では決めきれない")   # 評価用は第14回まで変えない
+    v = verdict(ratio).replace("回数を増やして確かめる", "いまのテスト（評価）用の枚数では決めきれない")   # テスト（評価）用は第14回まで変えない
     return {"SD": sd, "差÷SD": ratio, "判定": v}
 
 
@@ -80,7 +80,7 @@ def evidence_check(answers, *tables, min_chars=40):
 
 def load_baseline():
     """第8回 演習2 で記録した基準値を読む．
-    (ラベル文の種類, 基準値＝評価用の正解率 %, そのブートストラップ SD, 同じラベル文の学習用の正解率 %) を返す．"""
+    (ラベル文の種類, 基準値＝テスト（評価）用の正解率 %, そのブートストラップ SD, 同じラベル文の学習用の正解率 %) を返す．"""
     import pandas as pd
     path = RESULTS / "c2_d8_ex2.csv"
     if not path.exists():
