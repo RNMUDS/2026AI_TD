@@ -34,3 +34,5 @@ assets/c2data/
 assets/woof3/
 # Ⅱのページは別リポジトリ（2026AI_TD2）で公開する（docs/_build/publish_c2.py）
 docs/aitd2*.html
+assets/c2punch/
+assets/c2punch_example/
