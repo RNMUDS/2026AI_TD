@@ -71,7 +71,7 @@ def toy():
 
 
 def toy_Q():
-    """5 語それぞれの問いかけ（Q）．ねこ・さかな は「何をした？」，が は前の名詞，を は食べ物，たべた は「だれが？なにを？」．"""
+    """5 語それぞれの問いかけ（Q）．ねこ・さかな は「何をした？」，が は動物（名詞），を は食べ物，たべた は「だれが？なにを？」．"""
     return np.array([[0, 0, 0, 1.5],
                      [1.5, 0, 0, 0],
                      [0, 0, 0, 1.5],
@@ -96,9 +96,9 @@ def _attn(Q, K, V, mask=None):
 def check_q1(scores):
     K, _, q = toy()
     if _shape(scores) != (5,):
-        _fail(1, f"scores は 5 個の数（単語ごとの内積）．いまの形は {_shape(scores)}．K @ q の順に書いたか")
+        _fail(1, f"scores は 5 個の数（単語ごとの内積）．いまの形は {_shape(scores)}．掛ける順番を確かめる（5 × 4 と 4 個 → 5 個）")
     if not _close(scores, K @ q):
-        _fail(1, "値がちがう．K の各行（各単語）と q の内積を並べる")
+        _fail(1, "値がちがう．K の各行（各単語）と q の内積を 5 個並べる")
     best = [TOKENS[i] for i in np.where(np.isclose(scores, scores.max()))[0]]
     for t, s in zip(TOKENS, scores): print(f"  {t:4s} {s:4.1f}")
     clear(1, f"「たべた」の問いかけと一番相性がよいのは {'・'.join(best)}")
@@ -110,7 +110,7 @@ def check_q2(w, scores):
     if not np.isclose(np.sum(w), 1):
         _fail(2, f"重みの合計が {np.sum(w):.3f}．exp を合計で割って，合計を 1 にする")
     if not _close(w, _softmax(np.asarray(scores, dtype=float))):
-        _fail(2, "値がちがう．np.exp(scores) / np.exp(scores).sum()")
+        _fail(2, "値がちがう．exp をとってから，exp の合計で割る")
     for t, x in zip(TOKENS, w): print(f"  {t:4s} {x:5.3f} " + "█" * int(round(x * 40)))
     clear(2, "内積を「合計 1 の重み」に変えた（softmax）")
 
@@ -118,9 +118,9 @@ def check_q2(w, scores):
 def check_q3(out, w):
     _, V, _ = toy()
     if _shape(out) != (4,):
-        _fail(3, f"out は 4 個の数（意味の 4 つの列）．いまの形は {_shape(out)}．w @ V の順に書いたか")
+        _fail(3, f"out は 4 個の数（意味の 4 つの列）．いまの形は {_shape(out)}．掛ける順番を確かめる（5 個と 5 × 4 → 4 個）")
     if not _close(out, np.asarray(w) @ V):
-        _fail(3, "値がちがう．重み w で V の行を足し合わせる（w @ V）")
+        _fail(3, "値がちがう．重み w で V の行を足し合わせる")
     for d, x in zip(DIMS, out): print(f"  {d:4s} {x:5.3f} " + "█" * int(round(x * 40)))
     clear(3, "「たべた」の新しいベクトルに，動物（ねこ）と食べ物（さかな）の情報が流れ込んだ")
 
@@ -133,10 +133,12 @@ def big_vectors(d=256, seed=0):
 
 def check_q4(scores, q, K, d):
     raw = _softmax(K @ q)
+    if _shape(scores) == (5,):
+        _fail(4, "scores が 5 個になっている．K・q は問1 の 5 語のもの．この問では K256・q256（8 単語・256 次元）を使う")
     if _shape(scores) != (8,):
         _fail(4, f"scores は 8 個．いまの形は {_shape(scores)}")
     if not _close(scores, K @ q / np.sqrt(d)):
-        _fail(4, "値がちがう．K @ q を np.sqrt(d) で割る")
+        _fail(4, "値がちがう．K256 と q256 の内積を，np.sqrt(d) で割る")
     w = _softmax(np.asarray(scores))
     print(f"  割らないとき：一番大きい重み {raw.max():.3f}（ほぼ 1 語だけに集中）")
     print(f"  √d で割る　：一番大きい重み {w.max():.3f}（ほかの単語にも重みが残る）")
@@ -154,6 +156,9 @@ def check_q5(attention):
         _fail(5, f"A は 5 × 5（どの単語がどの単語を見るか）．いまの形は {_shape(A)}．K.T を使ったか")
     if not torch.allclose(A.sum(-1), torch.ones(5), atol=1e-5):
         _fail(5, "A の各行の合計が 1 になっていない．softmax の dim=-1（行ごと）を確かめる")
+    A_ref = torch.softmax(Q @ K.T / K.shape[-1] ** 0.5, dim=-1)
+    if not _close(A, A_ref, tol=1e-5):
+        _fail(5, "A の値がちがう．内積の表を √d（d = K の列の数）で割り，行ごとに softmax")
     Y_ref = F.scaled_dot_product_attention(Q[None], K[None], V[None])[0]
     if not _close(Y, Y_ref):
         _fail(5, "PyTorch の F.scaled_dot_product_attention と結果がちがう．√d（d = K の列の数）で割ったか")
@@ -162,9 +167,9 @@ def check_q5(attention):
     return Y, A
 
 
-def check_q6(Y2, Y, perm):
-    if not _close(Y2, Y[perm]):
-        _fail(6, "Y2 は，並べ替えた Q・K・V で Attention を計算した結果．attention(Q[perm], K[perm], V[perm])")
+def check_q6(Y2, A2, Y, A, perm):
+    if not _close(Y2, Y[perm]) or not _close(A2, A[perm][:, perm]):
+        _fail(6, "Y2・A2 は，並べ替えた Q・K・V を問5 の attention に通した結果")
     clear(6, "語順を入れ替えても，答えも同じ順に入れ替わるだけ → Attention だけでは語順が分からない")
 
 
@@ -182,7 +187,7 @@ def check_q7(Q, K, V, X, Wq, Wk, Wv):
         if _shape(got) != (5, 4):
             _fail(7, f"{name} の形は 5 × 4．いまは {_shape(got)}．X @ W の順に書いたか")
         if not _close(got, ref):
-            _fail(7, f"{name} の値がちがう．{name} = X @ W{name.lower()}")
+            _fail(7, f"{name} の値がちがう．X に W{name.lower()} を掛ける")
     clear(7, "同じ単語から，問いかけ（Q）・答える札（K）・中身（V）の 3 つを作った")
 
 
@@ -191,23 +196,26 @@ def causal_mask(n=5):
     return torch.triu(torch.ones(n, n, dtype=torch.bool), diagonal=1)
 
 
-def check_q8(A):
+def check_q8(A, Q, K):
     if _shape(A) != (5, 5):
         _fail(8, f"A の形は 5 × 5．いまは {_shape(A)}")
     if torch.isnan(A).any():
         _fail(8, "A に nan がある．-inf は softmax の前に入れる")
     if A[causal_mask()].abs().max() > 1e-6:
-        _fail(8, "後ろの単語への重みが 0 になっていない．S.masked_fill(mask, float(\"-inf\"))")
+        _fail(8, "後ろの単語への重みが 0 になっていない．mask が True の所を −∞ にする（softmax の前）")
     if not torch.allclose(A.sum(-1), torch.ones(5), atol=1e-5):
         _fail(8, "各行の合計が 1 になっていない")
+    ref = torch.softmax((Q @ K.T / 4 ** 0.5).masked_fill(causal_mask(), float("-inf")), dim=-1)
+    if not _close(A, ref, tol=1e-5):
+        _fail(8, "値がちがう．S（Q と K の内積の表）の，mask が True の所だけを −∞ にする")
     clear(8, "文章を作る AI（ChatGPT など）と同じ「先を見ない」Attention になった")
 
 
 def check_q9(Qh, Q):
     if _shape(Qh) != (2, 5, 4):
-        _fail(9, f"Qh の形は（ヘッド 2 × 単語 5 × 4）．いまは {_shape(Qh)}．view(5, 2, 4) のあと transpose(0, 1)")
+        _fail(9, f"Qh の形は（ヘッド 2 × 単語 5 × 4）．いまは {_shape(Qh)}．view で区切ってから transpose で軸を入れ替える")
     if not _close(Qh, Q.view(5, 2, 4).transpose(0, 1)):
-        _fail(9, "値がちがう．Q.view(5, 2, 4).transpose(0, 1)（列を 4 つずつ 2 つのヘッドに分ける）")
+        _fail(9, "値がちがう．先に（5 語, 2 ヘッド, 4 列）に区切ってから，語とヘッドの軸を入れ替える")
     clear(9, "8 列を 4 列ずつ 2 つのヘッドに分けた．DINOv2 は 384 列を 64 列ずつ 6 ヘッドに分ける")
 
 
@@ -229,7 +237,7 @@ def check_q10(patches, x):
     if _shape(patches) != (3, n, n, PATCH, PATCH):
         _fail(10, f"patches の形は（3 × {n} × {n} × {PATCH} × {PATCH}）．いまは {_shape(patches)}．unfold を縦と横の 2 回")
     if not _close(patches, x.unfold(1, PATCH, PATCH).unfold(2, PATCH, PATCH)):
-        _fail(10, "値がちがう．x.unfold(1, 14, 14).unfold(2, 14, 14)")
+        _fail(10, "値がちがう．縦（軸 1）と横（軸 2）を，unfold で 14 画素ずつ切る")
     clear(10, f"写真を {n} × {n} ＝ {n * n} 枚のパッチ（単語）にした．先頭の CLS と合わせて {n * n + 1} 語の文になる")
 
 
@@ -277,6 +285,16 @@ def dino_qk(x, device="cpu"):
     return split(att.query(hs)).cpu(), split(att.key(hs)).cpu(), out.attentions[-1][0].cpu()
 
 
+def split_heads(t, heads=2):
+    """（語, 列）を（ヘッド, 語, 列 / ヘッド）に分ける（問9 で自分で書いたものと同じ）．"""
+    return t.view(t.shape[0], heads, -1).transpose(0, 1)
+
+
+def cls_row(q, k):
+    """問11 と同じ計算：第12層の Attention の，CLS が 256 枚のパッチに向けた重み（6 × 256）．"""
+    return torch.softmax(q @ k.transpose(-2, -1) / q.shape[-1] ** 0.5, dim=-1)[:, 0, 1:]
+
+
 def check_q11a(A, A_true):
     if _shape(A) != tuple(A_true.shape):
         _fail(11, f"A の形は {tuple(A_true.shape)}（ヘッド × 語 × 語）．いまは {_shape(A)}．k.transpose(-2, -1) を使う")
@@ -289,9 +307,9 @@ def check_q11a(A, A_true):
 
 def check_q11b(cls, A):
     if _shape(cls) != (6, 256):
-        _fail(11, f"cls の形は（6 ヘッド × 256 パッチ）．いまは {_shape(cls)}．A[:, 0, 1:]（CLS の行，CLS 自身の列を除く）")
+        _fail(11, f"cls の形は（6 ヘッド × 256 パッチ）．いまは {_shape(cls)}．CLS の行（0 番）の，パッチの列（1 番から後ろ）")
     if not _close(cls, A[:, 0, 1:]):
-        _fail(11, "値がちがう．A[:, 0, 1:]")
+        _fail(11, "値がちがう．全部のヘッドの，CLS の行（0 番）の，1 番から後ろの列")
     clear(11, "本物の DINOv2 が写真のどこを見たかを取り出した")
 
 
