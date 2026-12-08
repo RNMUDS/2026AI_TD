@@ -1,9 +1,9 @@
-"""Ⅱ第10回：注意機構（attention）を 1 行ずつ組み立てる 11 問．
+"""Ⅱ第10回：Attention を 1 行ずつ組み立てる 11 問．
 
     from common.c2attn import toy, check_q1, ...
 
-演習1（問1〜6）は 5 語の文「ねこ が さかな を たべた」で，注意を手で計算する．
-演習2（問7〜11）は Q・K・V・マスク・マルチヘッド・パッチを作り，最後に本物の DINOv2 の注意を自分の 1 行で再現する．
+演習1（問1〜6）は 5 語の文「ねこ が さかな を たべた」で，Attention を手で計算する．
+演習2（問7〜11）は Q・K・V・マスク・マルチヘッド・パッチを作り，最後に本物の DINOv2 の Attention を自分の 1 行で再現する．
 問題ごとに check_qN(...) が答え合わせをし，正解なら進み具合を表示する（results/c2_d10_progress.json に残す）．
 """
 import json
@@ -158,14 +158,14 @@ def check_q5(attention):
     if not _close(Y, Y_ref):
         _fail(5, "PyTorch の F.scaled_dot_product_attention と結果がちがう．√d（d = K の列の数）で割ったか")
     print(f"  PyTorch 公式の関数との差：{(Y - Y_ref).abs().max().item():.1e}（ほぼ 0）")
-    clear(5, "自分の 2 行が PyTorch 公式の attention と一致した")
+    clear(5, "自分の 2 行が PyTorch 公式の Attention と一致した")
     return Y, A
 
 
 def check_q6(Y2, Y, perm):
     if not _close(Y2, Y[perm]):
-        _fail(6, "Y2 は，並べ替えた Q・K・V で attention を計算した結果．attention(Q[perm], K[perm], V[perm])")
-    clear(6, "語順を入れ替えても，答えも同じ順に入れ替わるだけ → attention だけでは語順が分からない")
+        _fail(6, "Y2 は，並べ替えた Q・K・V で Attention を計算した結果．attention(Q[perm], K[perm], V[perm])")
+    clear(6, "語順を入れ替えても，答えも同じ順に入れ替わるだけ → Attention だけでは語順が分からない")
 
 
 # ---------------------------------------------------------------- 演習2
@@ -200,7 +200,7 @@ def check_q8(A):
         _fail(8, "後ろの単語への重みが 0 になっていない．S.masked_fill(mask, float(\"-inf\"))")
     if not torch.allclose(A.sum(-1), torch.ones(5), atol=1e-5):
         _fail(8, "各行の合計が 1 になっていない")
-    clear(8, "文章を作る AI（ChatGPT など）と同じ「先を見ない」注意になった")
+    clear(8, "文章を作る AI（ChatGPT など）と同じ「先を見ない」Attention になった")
 
 
 def check_q9(Qh, Q):
@@ -261,7 +261,7 @@ def _dino(device="cpu"):
 
 @torch.no_grad()
 def dino_qk(x, device="cpu"):
-    """DINOv2（small）の最後の層の q・k（6 ヘッド × 257 語 × 64）と，モデル自身が出した注意（6 × 257 × 257）を返す．"""
+    """DINOv2（small）の最後の層の q・k（6 ヘッド × 257 語 × 64）と，モデル自身が出した Attention（6 × 257 × 257）を返す．"""
     m = _dino(device)
     att = m.encoder.layer[-1].attention.attention
     box = {}
@@ -282,9 +282,9 @@ def check_q11a(A, A_true):
         _fail(11, f"A の形は {tuple(A_true.shape)}（ヘッド × 語 × 語）．いまは {_shape(A)}．k.transpose(-2, -1) を使う")
     err = (A - A_true).abs().max().item()
     if err > 1e-4:
-        _fail(11, f"DINOv2 の注意とずれている（最大の差 {err:.2e}）．√64 で割ったか，softmax は dim=-1 か")
-    print(f"  DINOv2 自身が出した注意との差：{err:.1e}（ほぼ 0）")
-    print("  → あなたの 1 行は，本物の Transformer の注意と同じ計算")
+        _fail(11, f"DINOv2 の Attention とずれている（最大の差 {err:.2e}）．√64 で割ったか，softmax は dim=-1 か")
+    print(f"  DINOv2 自身が出した Attention との差：{err:.1e}（ほぼ 0）")
+    print("  → あなたの 1 行は，本物の Transformer の Attention と同じ計算")
 
 
 def check_q11b(cls, A):
@@ -296,7 +296,7 @@ def check_q11b(cls, A):
 
 
 def center_share(cls):
-    """注意のうち，写真の中央（縦横の真ん中 1/2 の範囲）に集まった割合（%）．ヘッドの平均．"""
+    """Attention のうち，写真の中央（縦横の真ん中 1/2 の範囲）に集まった割合（%）．ヘッドの平均．"""
     m = cls.mean(0).view(16, 16)
     return float(m[4:12, 4:12].sum() / m.sum() * 100)
 
@@ -304,7 +304,7 @@ def center_share(cls):
 # ---------------------------------------------------------------- ぼかして確かめる（(13)）
 BLUR = 12                                   # ぼかしの強さ（ガウスの半径・画素）
 N_HIDE = 64                                 # ぼかすパッチの数（256 枚の 1/4）
-VARIANTS = ["そのまま", "全体をぼかす", "注意の上位 1/4 をぼかす", "ランダムな 1/4 をぼかす"]
+VARIANTS = ["そのまま", "全体をぼかす", "Attention の上位 1/4 をぼかす", "ランダムな 1/4 をぼかす"]
 
 
 def _crop(path):
@@ -315,7 +315,7 @@ def _crop(path):
 
 @torch.no_grad()
 def cls_attention(img, device="cpu"):
-    """DINOv2 の第12層（最後のブロック）で，CLS が各パッチに向けた注意（6 ヘッドの平均・256 個）．"""
+    """DINOv2 の第12層（最後のブロック）で，CLS が各パッチに向けた Attention（6 ヘッドの平均・256 個）．"""
     from torchvision import transforms
     norm = transforms.Compose([transforms.ToTensor(), transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])])
     out = _dino(device)(pixel_values=norm(img)[None].to(device), output_attentions=True)
@@ -330,7 +330,7 @@ def hide_patches(img, kind, att=None, seed=0):
         return img, np.zeros((16, 16), bool)
     if kind == "全体をぼかす":
         return soft, np.ones((16, 16), bool)
-    if kind == "注意の上位 1/4 をぼかす":
+    if kind == "Attention の上位 1/4 をぼかす":
         idx = np.argsort(-np.asarray(att))[:N_HIDE]
     else:
         idx = np.random.default_rng(seed).choice(256, N_HIDE, replace=False)
@@ -349,7 +349,7 @@ def _feats(paths, kind, device):
         imgs = []
         for k, p in enumerate(paths[i:i + 32]):
             img = _crop(p)
-            att = cls_attention(img, device) if kind == "注意の上位 1/4 をぼかす" else None
+            att = cls_attention(img, device) if kind == "Attention の上位 1/4 をぼかす" else None
             imgs.append(norm(hide_patches(img, kind, att, seed=i + k)[0]))
         out.append(m(pixel_values=torch.stack(imgs).to(device)).pooler_output.float().cpu())
     return torch.cat(out).numpy()
@@ -429,7 +429,7 @@ def _row(ax, img, cls, title):
 
 
 def show_heat(A, rows, cols, title=""):
-    """注意の重み（行＝見る側，列＝見られる側）を数字つきで描く．"""
+    """Attention の重み（行＝見る側，列＝見られる側）を数字つきで描く．"""
     import matplotlib.pyplot as plt
     A = np.asarray(A.detach() if torch.is_tensor(A) else A)
     fig, ax = plt.subplots(figsize=(3.6, 3.2))

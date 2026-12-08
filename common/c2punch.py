@@ -208,8 +208,8 @@ def ref_attention(q, k):
 
 
 class PunchTransformer(nn.Module):
-    """1 発（100 コマ × 3 軸）を 0.1 秒ずつ 10 語に切り，CLS ＋ 位置の情報を足して，注意 1 層で人を当てる．
-    attn：注意の重みを計算する関数 attn(q, k) → A（演習1 問5 と同じ式を自分で書いて渡す）．"""
+    """1 発（100 コマ × 3 軸）を 0.1 秒ずつ 10 語に切り，CLS ＋ 位置の情報を足して，Attention 1 層で人を当てる．
+    attn：Attention の重みを計算する関数 attn(q, k) → A（演習1 問5 と同じ式を自分で書いて渡す）．"""
 
     def __init__(self, n_class, attn=ref_attention, d=32, heads=4):
         super().__init__()
@@ -392,11 +392,11 @@ def plot_attention(X, y, cls_mean, names, path) -> None:
     fig, ax = plt.subplots(1, len(names), figsize=(3.6 * len(names), 3.2), sharey=True, squeeze=False)
     for c, nm in enumerate(names):
         a = ax[0, c]
-        a.bar((np.arange(N_TOK) * PATCH - PRE + PATCH / 2) / FS, cls_mean[c] * 100, width=0.09, color="tab:orange", alpha=0.7, label="CLS の注意（%）")
+        a.bar((np.arange(N_TOK) * PATCH - PRE + PATCH / 2) / FS, cls_mean[c] * 100, width=0.09, color="tab:orange", alpha=0.7, label="CLS の Attention（%）")
         a2 = a.twinx()
         a2.plot(t, np.linalg.norm(X[y == c], axis=2).mean(0), color=f"C{c}", lw=2, label="大きさ")
         a2.set_yticks([])
         a.set_title(nm); a.set_xlabel("打つ瞬間からの時間（秒）")
         if c == 0:
-            a.set_ylabel("CLS の注意（%）")
+            a.set_ylabel("CLS の Attention（%）")
     plt.tight_layout(); plt.savefig(path, dpi=110); plt.show()
