@@ -14,6 +14,8 @@ code .
 
 演習2 の問10・11 は，第8回で決めた自分のテスト（評価）用の写真（`assets/c2data/`）と DINOv2（第8回にダウンロード済み）を使う．
 
+**問11 で `'Dinov2Attention' object has no attribute 'attention'` と出たら**：transformers が新しい版（5.27 以降）のため．`git fetch origin` → `git checkout origin/main -- common` を実行し，ノートブックの「再起動」（Restart）を押して上から実行し直す．`course2/day10` は取り直さない（書いた答えが消える）．
+
 ## ファイル
 
 | ファイル | 使う場面 |
